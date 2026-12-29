@@ -298,9 +298,11 @@ func (s *server) lookup(w http.ResponseWriter, r *http.Request) (sqlc.Swosh, boo
 
 // previewBot matches the User-Agent of the bots that chat apps and social
 // networks send to preview a link someone has posted. iMessage pretends to be
-// Facebook's and Twitter's, and Signal WhatsApp's. It names each bot, since
-// some phones have "bot" in their name (Cubot).
-var previewBot = regexp.MustCompile(`(?i)^WhatsApp/|Slackbot|facebookexternalhit|Twitterbot|Discordbot|TelegramBot|LinkedInBot|SkypeUriPreview`)
+// Facebook's and Twitter's, and Signal WhatsApp's. Slack fetches the page as
+// Slackbot, but the QR code also as Slack-ImgProxy and from its Android app
+// (slack/26.12). It names each bot, since some phones have "bot" in their name
+// (Cubot).
+var previewBot = regexp.MustCompile(`(?i)^WhatsApp/|^Slack|facebookexternalhit|Twitterbot|Discordbot|TelegramBot|LinkedInBot|SkypeUriPreview`)
 
 // touch sets the link's last access time, unless a logged-in admin or a link
 // preview bot made the request. A failure is logged but doesn't stop the link
