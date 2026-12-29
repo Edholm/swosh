@@ -42,7 +42,7 @@ func TestSweepCounts(t *testing.T) {
 func TestSweepLogsIDs(t *testing.T) {
 	buf := logtest.Capture(t)
 	c := prometheus.NewCounter(prometheus.CounterOpts{Name: "expired_links_total"})
-	Sweep(t.Context(), &fakeDeleter{ids: []string{"brave-otter-sings", "abc123"}}, c)
+	Sweep(t.Context(), &fakeDeleter{ids: []string{"brave-otter", "abc123"}}, c)
 	var got struct {
 		Msg   string
 		Count int
@@ -51,7 +51,7 @@ func TestSweepLogsIDs(t *testing.T) {
 	if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
 		t.Fatalf("decode log %q: %v", buf.String(), err)
 	}
-	if got.Msg != "deleted expired links" || got.Count != 2 || !slices.Equal(got.IDs, []string{"brave-otter-sings", "abc123"}) {
+	if got.Msg != "deleted expired links" || got.Count != 2 || !slices.Equal(got.IDs, []string{"brave-otter", "abc123"}) {
 		t.Errorf("log = %s", buf.String())
 	}
 }

@@ -35,7 +35,7 @@ var (
 
 const (
 	// createAttempts bounds retries when a random id is already taken.
-	createAttempts = 5
+	createAttempts = 10
 	maxBodySize    = 64 << 10
 )
 
@@ -72,8 +72,9 @@ type server struct {
 	Config
 	tmpl        map[look]*template.Template
 	now         func() time.Time
-	newID       func() string
+	newID       func(lang) string
 	signer      *auth.Signer
+	misses      *missLimiter
 	crossOrigin *http.CrossOriginProtection
 }
 
@@ -91,8 +92,9 @@ func newServer(c Config) *server {
 		Config:      c,
 		tmpl:        parseTemplates(),
 		now:         time.Now,
-		newID:       linkid.New,
+		newID:       newID,
 		signer:      auth.NewSigner(key),
+		misses:      newMissLimiter(),
 		crossOrigin: http.NewCrossOriginProtection(),
 	}
 }
@@ -259,17 +261,30 @@ func (s *server) qr(w http.ResponseWriter, r *http.Request) {
 
 // lookup finds the link named in the path and records the access. For an
 // unknown or expired link it shows the not found page, and on a database
-// error it answers 500. It reports whether the caller should go on.
+// error it answers 500. Clients that have tried too many unknown links get a
+// 429, also for links that exist. It reports whether the caller should go on.
 func (s *server) lookup(w http.ResponseWriter, r *http.Request) (sqlc.Swosh, bool) {
 	id := r.PathValue("id")
+	// Paths that can't be links, like /favicon.ico, don't count.
+	client, limited := clientNet(r)
+	limited = limited && validID.MatchString(id)
+	if limited && !s.misses.take(client, s.now()) {
+		w.Header().Set("Retry-After", strconv.Itoa(int(missRefill/time.Second)))
+		s.renderStatus(w, r, http.StatusTooManyRequests, "toomany.html", nil)
+		return sqlc.Swosh{}, false
+	}
 	sw, err := s.Store.GetSwosh(r.Context(), id)
+	expired := err == nil && sw.ExpiresOn != nil && !sw.ExpiresOn.After(s.now())
+	if limited && !expired && !errors.Is(err, pgx.ErrNoRows) {
+		s.misses.refund(client)
+	}
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		slog.ErrorContext(r.Context(), "get link", slog.String("id", id), slog.Any("err", err))
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return sqlc.Swosh{}, false
-	case sw.ExpiresOn != nil && !sw.ExpiresOn.After(s.now()):
+	case expired:
 		// Expired, but the expiry job has not deleted it yet.
 	default:
 		s.touch(r, sw.ID)
@@ -359,7 +374,7 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 		s.createFailed(w, http.StatusBadRequest, errorResponse{Reason: err.Error()})
 		return
 	}
-	sw, err := s.insert(r.Context(), n)
+	sw, err := s.insert(r.Context(), l, n)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "create link", slog.Any("err", err))
 		s.createFailed(w, http.StatusInternalServerError, errorResponse{Reason: mustTr(l, "api.failed")})
@@ -370,13 +385,21 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, createResponse{ID: sw.ID, URL: s.baseURL() + "/" + sw.ID})
 }
 
-// insert stores n under a new random id, retrying if the id is taken.
-func (s *server) insert(ctx context.Context, n newSwosh) (sqlc.Swosh, error) {
+// newID returns a random link id with words in l.
+func newID(l lang) string {
+	if l == english {
+		return linkid.English()
+	}
+	return linkid.Swedish()
+}
+
+// insert stores n under a new random id in l, retrying if the id is taken.
+func (s *server) insert(ctx context.Context, l lang, n newSwosh) (sqlc.Swosh, error) {
 	var err error
 	for range createAttempts {
 		var sw sqlc.Swosh
 		sw, err = s.Store.CreateSwosh(ctx, sqlc.CreateSwoshParams{
-			ID:              s.newID(),
+			ID:              s.newID(l),
 			Payee:           n.Payee,
 			Amount:          n.Amount,
 			Description:     n.Description,

@@ -253,6 +253,10 @@ var messages = map[string]translation{
 	"notfound.title": {"Link not found", "Länken finns inte"},
 	"notfound.text":  {"This Swosh link doesn't exist or has expired. Ask whoever sent it for a new one.", "Den här Swosh-länken finns inte eller har slutat gälla. Be den som skickade den om en ny."},
 
+	// toomany.html
+	"toomany.title": {"Too many attempts", "För många försök"},
+	"toomany.text":  {"You have opened too many links that don't exist. Wait a few minutes and try again.", "Du har öppnat för många länkar som inte finns. Vänta några minuter och försök igen."},
+
 	// login.html and logout.html
 	"login.title":     {"Sign in", "Logga in"},
 	"login.heading":   {"Admin sign in", "Logga in som admin"},

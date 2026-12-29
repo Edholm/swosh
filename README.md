@@ -9,6 +9,11 @@ and serves the public site: `POST /api/create`, the start page, the `/{id}` prev
 `/{id}/redir` and `/{id}/qr`. Expired links are deleted in the background. `/health` and
 `/prometheus` are on the actuator port.
 
+A client that opens too many links that don't exist gets a `429` for every link: 60 in a
+row are fine, then one more per minute. Behind a reverse proxy, that needs the proxy to
+connect from a private address and to append the client's address to `X-Forwarded-For`,
+which Caddy does by default. Clients whose address is private or unknown are not limited.
+
 Admins log in at `/login` (or with HTTP Basic) and manage links at `/admin`. That needs
 `ROLE_ADMIN`; editing needs `UPDATE` and deleting `DELETE`. Logins are signed cookies,
 valid for 12 hours.

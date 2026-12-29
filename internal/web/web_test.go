@@ -441,7 +441,7 @@ func TestCreate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ts := newTestServer(t)
-			ts.newID = func() string { return "edaeda" }
+			ts.newID = func(lang) string { return "edaeda" }
 			rec := ts.do(t, http.MethodPost, "/api/create", tt.body)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status = %d (%s), want 200", rec.Code, rec.Body)
@@ -480,7 +480,7 @@ func TestCreateAcceptsValidPhoneNumbers(t *testing.T) {
 func TestCreateRetriesTakenIDs(t *testing.T) {
 	ts := newTestServer(t, sqlc.Swosh{ID: "taken1"})
 	ids := []string{"taken1", "free11"}
-	ts.newID = func() string {
+	ts.newID = func(lang) string {
 		id := ids[0]
 		ids = ids[1:]
 		return id
@@ -488,6 +488,33 @@ func TestCreateRetriesTakenIDs(t *testing.T) {
 	rec := ts.do(t, http.MethodPost, "/api/create", `{"phone":"0700000000","amount":1}`)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"id":"free11"`) {
 		t.Errorf("got %d %s, want 200 with id free11", rec.Code, rec.Body)
+	}
+}
+
+// TestCreateUsesPageLanguage checks that the words in the id are in the
+// language of the page the link was made on.
+func TestCreateUsesPageLanguage(t *testing.T) {
+	for _, tt := range []struct {
+		name, cookie string
+		want         lang
+	}{
+		{"English", "en", english},
+		{"Swedish", "sv", swedish},
+		{"no cookie", "", swedish},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := newTestServer(t)
+			ts.newID = func(l lang) string { return "id-" + string(l) }
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/create", strings.NewReader(`{"phone":"0700000000","amount":1}`))
+			if tt.cookie != "" {
+				req.AddCookie(&http.Cookie{Name: langCookie, Value: tt.cookie})
+			}
+			rec := httptest.NewRecorder()
+			ts.handler.ServeHTTP(rec, req)
+			if want := `"id":"id-` + string(tt.want) + `"`; !strings.Contains(rec.Body.String(), want) {
+				t.Errorf("got %d %s, want %s", rec.Code, rec.Body, want)
+			}
+		})
 	}
 }
 
@@ -503,11 +530,11 @@ func TestCreateDatabaseError(t *testing.T) {
 func TestCreateIsLogged(t *testing.T) {
 	ts := newTestServer(t)
 	logged := ts.captureLogs(t)
-	ts.newID = func() string { return "brave-otter-sings" }
+	ts.newID = func(lang) string { return "brave-otter" }
 	ts.do(t, http.MethodPost, "/api/create", `{"phone":"0700000000","amount":100,"message":"Fika","expireAfterSeconds":3600}`)
 	wantLogged(t, logged("created link"), map[string]string{
 		// Anyone can create links, so their phone numbers and messages stay out of the log.
-		"link": `{"id":"brave-otter-sings","amount":100,"expires_on":"2026-10-22T13:00:00Z"}`,
+		"link": `{"id":"brave-otter","amount":100,"expires_on":"2026-10-22T13:00:00Z"}`,
 	})
 }
 

@@ -43,6 +43,7 @@ Use the tools in `./bin`, not global ones. A globally installed golangci-lint v1
 - **Languages:** the public pages and API error reasons come in English and Swedish. A `lang` cookie (from the footer's switch, `GET /lang?l=sv`) picks the language, else Swedish. `Accept-Language` is ignored on purpose.
   - Every text is in `messages` in `internal/web/i18n.go`, both languages side by side. Templates write `{{t "key"}}`. `js.*` keys reach `swosh.js` as JSON.
   - The admin pages are English only.
+- **Guessing links:** two-word IDs can be guessed, so `internal/web/ratelimit.go` limits how many unknown links one client may open, then answers 429 for every link. It needs the reverse proxy to have a private address and to append the client to `X-Forwarded-For`. Clients it can't tell apart are not limited.
 - **DB tests:** `dbtest.URL(t)` gives each test a throwaway schema through `search_path`. Combine it with `db.Migrate` + `db.Connect`.
 - **Image:** ko builds it from `.ko.yaml` through the Makefile, which passes `VERSION` for the `-X main.version` ldflag. There is no Dockerfile. The base is static and distroless, with no shell or curl.
   - ko clears the image's arguments, so `compose.yaml` sets `command: [serve]`. Its health check runs `swosh healthcheck`.
@@ -53,7 +54,7 @@ Use the tools in `./bin`, not global ones. A globally installed golangci-lint v1
 ## Data model gotchas
 
 - The tables mirror the Spring Data documents.
-  - New link IDs are three words, like `brave-otter-sings` (`internal/linkid`). Older ones are usually 6 random base-32 characters, and admins renamed a few to shorter IDs.
+  - New link IDs are two words in the page's language, like `modig-utter` or `brave-otter` (`internal/linkid`). Swedish ones avoid å, ä and ö, and their adjectives agree with the noun (`glad-utter`, `glatt-lejon`). Don't add plurals: they are too easy to mix up with the singular, which may pay someone else. Older ones are three English words or, usually, 6 random base-32 characters, and admins renamed a few to shorter IDs.
   - Almost all real links never expire (`expires_on` NULL).
 - Passwords keep Spring's `{bcrypt}$2a$…` format. Strip the `{bcrypt}` prefix before checking them with `x/crypto/bcrypt`.
 - There are no CHECK constraints on `amount`/`description`, on purpose: legacy rows break the API rules. Validate in Go.
