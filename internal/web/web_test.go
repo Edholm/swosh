@@ -255,6 +255,7 @@ func TestPreview(t *testing.T) {
 		`<time datetime="2026-10-22T13:00:00Z">`,
 		`href="swish://payment?data=%7B%22version%22%3A1%2C`,
 		`src="/abc123/qr"`,
+		`data-url="https://test.swosh.me/abc123"`,
 		`in Swish.</p>`,
 	} {
 		if !strings.Contains(body, want) {

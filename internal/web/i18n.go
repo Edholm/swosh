@@ -237,6 +237,8 @@ var messages = map[string]translation{
 	"preview.expires":       {"Link expires", "Länken slutar gälla"},
 	"preview.never":         {"Never", "Aldrig"},
 	"preview.pay":           {"Pay with Swish", "Betala med Swish"},
+	"preview.copy":          {"Copy link", "Kopiera länk"},
+	"preview.copied":        {"Copied!", "Kopierad!"},
 	"preview.hint":          {"You check and confirm the payment in Swish.", "Du kontrollerar och bekräftar betalningen i Swish."},
 	"preview.hint.editable": {"You check and confirm the payment in Swish, where you can change %s.", "Du kontrollerar och bekräftar betalningen i Swish, där du kan ändra %s."},
 	"preview.qr.alt":        {"QR code to scan with Swish", "QR-kod att skanna med Swish"},

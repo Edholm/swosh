@@ -597,6 +597,11 @@ input[type="checkbox"] {
     font-size: 1.5rem;
 }
 
+/* On phones the buttons wrap, and then each fills its row. */
+.pay .actions .btn {
+    flex: 1 1 auto;
+}
+
 .pay-qr {
     display: none;
 }
