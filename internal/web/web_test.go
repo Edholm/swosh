@@ -204,6 +204,37 @@ func TestAccessIsNotRecordedForMissingLinks(t *testing.T) {
 	}
 }
 
+func TestAccessByPreviewBotsIsNotRecorded(t *testing.T) {
+	for _, tt := range []struct {
+		name, userAgent string
+		recorded        bool
+	}{
+		{"Slack", "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)", false},
+		{"iMessage", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0", false},
+		{"WhatsApp", "WhatsApp/2.23.20.0", false},
+		{"Discord", "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)", false},
+		{"Telegram", "TelegramBot (like TwitterBot)", false},
+		{"LinkedIn", "LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)", false},
+		{"Teams", "Mozilla/5.0 (Windows NT 6.1; WOW64) SkypeUriPreview Preview/0.5", false},
+		{"browser", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", true},
+		{"Cubot phone", "Mozilla/5.0 (Linux; Android 11; CUBOT NOTE 20) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := newTestServer(t, sqlc.Swosh{ID: "abc123", Payee: "1230000000", Amount: 1})
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/abc123", nil)
+			req.Header.Set("User-Agent", tt.userAgent)
+			rec := httptest.NewRecorder()
+			ts.handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
+			}
+			if got := len(ts.store.touched) != 0; got != tt.recorded {
+				t.Errorf("recorded = %t, want %t", got, tt.recorded)
+			}
+		})
+	}
+}
+
 func TestFailedAccessRecordStillServesLink(t *testing.T) {
 	ts := newTestServer(t, sqlc.Swosh{ID: "abc123", Payee: "1230000000", Amount: 1})
 	logged := ts.captureLogs(t)

@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -295,9 +296,19 @@ func (s *server) lookup(w http.ResponseWriter, r *http.Request) (sqlc.Swosh, boo
 	return sqlc.Swosh{}, false
 }
 
-// touch sets the link's last access time, unless a logged-in admin made the
-// request. A failure is logged but doesn't stop the link from being served.
+// previewBot matches the User-Agent of the bots that chat apps and social
+// networks send to preview a link someone has posted. iMessage pretends to be
+// Facebook's and Twitter's, and Signal WhatsApp's. It names each bot, since
+// some phones have "bot" in their name (Cubot).
+var previewBot = regexp.MustCompile(`(?i)^WhatsApp/|Slackbot|facebookexternalhit|Twitterbot|Discordbot|TelegramBot|LinkedInBot|SkypeUriPreview`)
+
+// touch sets the link's last access time, unless a logged-in admin or a link
+// preview bot made the request. A failure is logged but doesn't stop the link
+// from being served.
 func (s *server) touch(r *http.Request, id string) {
+	if previewBot.MatchString(r.UserAgent()) {
+		return
+	}
 	if p := s.currentUser(r); p != nil && p.has(auth.RoleAdmin) {
 		return
 	}
