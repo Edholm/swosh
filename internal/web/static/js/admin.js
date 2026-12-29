@@ -1,8 +1,10 @@
-// The admin pages: filtering the list of links, editing expiry times, and
-// deleting links, one at a time or the checked ones together.
+// The admin pages: filtering the list of links, editing expiry times,
+// duplicating links, and deleting them, one at a time or the checked ones
+// together.
 document.addEventListener('DOMContentLoaded', function () {
   setUpFilter();
   setUpExpiry();
+  setUpDuplicate();
   const deleteDialog = setUpDelete();
   setUpBulk(deleteDialog);
 });
@@ -61,6 +63,71 @@ function setUpExpiry() {
   }
 }
 
+// csrfHeaders returns the headers a request that changes something needs.
+function csrfHeaders() {
+  const token = document.querySelector('meta[name="csrf-token"]');
+  return token ? {'X-CSRF-Token': token.content} : {};
+}
+
+// setUpDuplicate wires the dialog that copies a link to a new id. When it is
+// done it opens the copy's edit page.
+function setUpDuplicate() {
+  const dialog = document.getElementById('duplicate-dialog');
+  if (!dialog) {
+    return;
+  }
+  const input = document.getElementById('duplicate-id');
+  const confirmBtn = document.getElementById('duplicate-confirm');
+  const error = document.getElementById('duplicate-error');
+  let id = '';
+
+  const clearError = function () {
+    error.hidden = true;
+    input.removeAttribute('aria-invalid');
+  };
+
+  for (const btn of document.querySelectorAll('button.duplicate-btn')) {
+    btn.addEventListener('click', function () {
+      id = btn.dataset.id;
+      document.getElementById('duplicate-what').textContent = id;
+      clearError();
+      confirmBtn.disabled = false;
+      dialog.showModal();
+      // The old id, selected: type a new one, or add to it.
+      input.value = id;
+      input.focus();
+      input.select();
+    });
+  }
+  input.addEventListener('input', clearError);
+  document.getElementById('duplicate-cancel').addEventListener('click', function () {
+    dialog.close();
+  });
+
+  dialog.querySelector('form').addEventListener('submit', async function (event) {
+    event.preventDefault();
+    clearError();
+    confirmBtn.disabled = true;
+    try {
+      const resp = await fetch('/admin/' + encodeURIComponent(id) + '/duplicate', {
+        method: 'POST',
+        headers: csrfHeaders(),
+        body: new URLSearchParams({id: input.value}),
+      });
+      if (!resp.ok) {
+        throw new Error((await resp.text()).trim() || resp.status + ' ' + resp.statusText);
+      }
+      location.href = resp.headers.get('Location');
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+      input.setAttribute('aria-invalid', 'true');
+      confirmBtn.disabled = false;
+      input.focus();
+    }
+  });
+}
+
 // setUpDelete wires the delete dialog and returns a function that opens it
 // for a list of ids.
 function setUpDelete() {
@@ -92,11 +159,7 @@ function setUpDelete() {
 
   confirmBtn.addEventListener('click', async function () {
     confirmBtn.disabled = true;
-    const headers = {};
-    const token = document.querySelector('meta[name="csrf-token"]');
-    if (token) {
-      headers['X-CSRF-Token'] = token.content;
-    }
+    const headers = csrfHeaders();
     try {
       let resp;
       if (ids.length === 1) {

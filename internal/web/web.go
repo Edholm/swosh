@@ -107,6 +107,7 @@ func (s *server) routes() http.Handler {
 	admin.Handle("GET /admin/{$}", s.admin("", s.adminList))
 	admin.Handle("GET /admin/{id}", s.admin("", s.adminSingle))
 	admin.Handle("POST /admin/{id}", s.admin(auth.Update, s.adminUpdate))
+	admin.Handle("POST /admin/{id}/duplicate", s.admin(auth.Update, s.adminDuplicate))
 	admin.Handle("DELETE /admin/{id}", s.admin(auth.Delete, s.adminDelete))
 	admin.Handle("DELETE /admin", s.admin(auth.Delete, s.adminDeleteMany))
 	admin.Handle("DELETE /admin/{$}", s.admin(auth.Delete, s.adminDeleteMany))

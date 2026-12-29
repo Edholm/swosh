@@ -31,8 +31,9 @@ type adminPage struct {
 	User  string
 	CSRF  string
 	Error string
-	// Count and CanDelete are used on the list page only.
+	// Count, CanUpdate and CanDelete are used on the list page only.
 	Count     int
+	CanUpdate bool
 	CanDelete bool
 	Links     []adminLink
 }
@@ -89,6 +90,7 @@ func (s *server) adminList(w http.ResponseWriter, r *http.Request, p *principal)
 	}
 	page := s.newAdminPage(p)
 	page.Count = len(links)
+	page.CanUpdate = p.has(auth.Update)
 	page.CanDelete = p.has(auth.Delete)
 	for _, sw := range links {
 		page.Links = append(page.Links, s.adminLinkOf(sw, p))
@@ -218,6 +220,19 @@ func deref(s *string) string {
 	return *s
 }
 
+// checkID returns a message for the admin if a link can't have the id, else "".
+func checkID(id string) string {
+	switch {
+	case id == "":
+		return "The id must not be blank."
+	case !validID.MatchString(id):
+		return "The id may only contain letters, digits, - and _, and be at most 64 characters."
+	case slices.Contains(reservedIDs, strings.ToLower(id)):
+		return fmt.Sprintf("%q is used by swosh itself and can't be a link id.", id)
+	}
+	return ""
+}
+
 // params validates the form and returns a message for the admin if it is
 // invalid. Only what would break the link is checked: many existing links
 // break the rules the create API enforces, and admins must still be able to
@@ -227,14 +242,10 @@ func deref(s *string) string {
 // blank for a link that never expires. A new expiry must be in the future,
 // or the next sweep would delete the link; delete it instead.
 func (l adminLink) params(sw sqlc.Swosh, now time.Time) (sqlc.UpdateSwoshParams, string) {
-	switch {
-	case l.ID == "":
-		return sqlc.UpdateSwoshParams{}, "The id must not be blank."
-	case !validID.MatchString(l.ID):
-		return sqlc.UpdateSwoshParams{}, "The id may only contain letters, digits, - and _, and be at most 64 characters."
-	case slices.Contains(reservedIDs, strings.ToLower(l.ID)):
-		return sqlc.UpdateSwoshParams{}, fmt.Sprintf("%q is used by swosh itself and can't be a link id.", l.ID)
-	case l.Payee == "":
+	if msg := checkID(l.ID); msg != "" {
+		return sqlc.UpdateSwoshParams{}, msg
+	}
+	if l.Payee == "" {
 		return sqlc.UpdateSwoshParams{}, "The phone number must not be blank."
 	}
 	amount, err := strconv.ParseInt(l.Amount, 10, 32)
@@ -261,6 +272,52 @@ func (l adminLink) params(sw sqlc.Swosh, now time.Time) (sqlc.UpdateSwoshParams,
 		}
 	}
 	return arg, ""
+}
+
+// adminDuplicate copies a link to the new id in the form. The copy gets its own
+// creation time and has never been accessed. admin.js calls it, so it answers
+// with the copy's edit page in Location, and errors as plain text.
+func (s *server) adminDuplicate(w http.ResponseWriter, r *http.Request, p *principal) {
+	id, newID := r.PathValue("id"), strings.TrimSpace(r.PostFormValue("id"))
+	if msg := checkID(newID); msg != "" {
+		http.Error(w, msg, http.StatusBadRequest)
+		return
+	}
+	sw, err := s.Store.GetSwosh(r.Context(), id)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		http.Error(w, fmt.Sprintf("There is no link with id %q.", id), http.StatusNotFound)
+		return
+	case err != nil:
+		s.serverError(w, r, "get link", err)
+		return
+	case sw.ExpiresOn != nil && !sw.ExpiresOn.After(s.now()):
+		// The next sweep would delete the copy too.
+		http.Error(w, "The link has expired. Give it a later expiry first.", http.StatusConflict)
+		return
+	}
+	created, err := s.Store.CreateSwosh(r.Context(), sqlc.CreateSwoshParams{
+		ID:              newID,
+		Payee:           sw.Payee,
+		Amount:          sw.Amount,
+		Description:     sw.Description,
+		ExpiresOn:       sw.ExpiresOn,
+		PayeeEditable:   sw.PayeeEditable,
+		AmountEditable:  sw.AmountEditable,
+		MessageEditable: sw.MessageEditable,
+	})
+	var pgErr *pgconn.PgError
+	switch {
+	case errors.As(err, &pgErr) && pgErr.Code == "23505": // unique_violation
+		http.Error(w, fmt.Sprintf("There is already a link with id %q. Pick another id.", newID), http.StatusConflict)
+		return
+	case err != nil:
+		s.serverError(w, r, "duplicate link", err)
+		return
+	}
+	slog.InfoContext(r.Context(), "duplicated link", slog.String("from", sw.ID), slog.String("to", created.ID), slog.String("user", p.Name))
+	w.Header().Set("Location", "/admin/"+created.ID)
+	w.WriteHeader(http.StatusCreated)
 }
 
 func (s *server) adminDelete(w http.ResponseWriter, r *http.Request, p *principal) {

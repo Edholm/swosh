@@ -480,6 +480,80 @@ func TestRenameCollision(t *testing.T) {
 	}
 }
 
+func TestDuplicate(t *testing.T) {
+	orig := sqlc.Swosh{
+		ID: "abc123", Payee: "1230000000", Amount: 50, Description: ptr("Fika"), ExpiresOn: ptr(now.Add(time.Hour)),
+		CreatedAt: now.Add(-time.Hour), LastAccessedAt: ptr(now.Add(-time.Minute)), AmountEditable: true,
+	}
+	ts := newTestServer(t, orig)
+	ts.addUser(t, "admin", allAuthorities...)
+	logged := ts.captureLogs(t)
+	c := ts.client()
+	token := c.login(t, "admin")
+
+	rec := c.do(t, http.MethodPost, "/admin/abc123/duplicate", url.Values{"_csrf": {token}, "id": {" fika "}})
+	wantStatus(t, rec, http.StatusCreated)
+	wantLocation(t, rec, "/admin/fika")
+	want := orig
+	want.ID, want.CreatedAt, want.LastAccessedAt = "fika", now, nil
+	if got := ts.store.links["fika"]; got != want {
+		t.Errorf("copy = %+v, want %+v", got, want)
+	}
+	if got := ts.store.links["abc123"]; got != orig {
+		t.Errorf("original changed to %+v", got)
+	}
+	wantLogged(t, logged("duplicated link"), map[string]string{"from": `"abc123"`, "to": `"fika"`, "user": `"admin"`})
+}
+
+func TestDuplicateRefused(t *testing.T) {
+	ts := newTestServer(t,
+		sqlc.Swosh{ID: "abc123", Payee: "1230000000", Amount: 1},
+		sqlc.Swosh{ID: "fika", Payee: "0700000000", Amount: 2},
+		sqlc.Swosh{ID: "old123", Payee: "1230000000", Amount: 1, ExpiresOn: ptr(now)},
+	)
+	ts.addUser(t, "admin", allAuthorities...)
+	ts.addUser(t, "viewer", auth.RoleAdmin)
+	c := ts.client()
+	token := c.login(t, "admin")
+
+	for _, tt := range []struct {
+		name, from, id string
+		code           int
+		msg            string
+	}{
+		{"taken id", "abc123", "fika", http.StatusConflict, `There is already a link with id "fika"`},
+		{"same id", "abc123", "abc123", http.StatusConflict, `There is already a link with id "abc123"`},
+		{"blank id", "abc123", " ", http.StatusBadRequest, "must not be blank"},
+		{"id with slash", "abc123", "a/b", http.StatusBadRequest, "may only contain"},
+		{"reserved id", "abc123", "Admin", http.StatusBadRequest, "used by swosh itself"},
+		{"missing link", "nope12", "new", http.StatusNotFound, `There is no link with id "nope12"`},
+		{"expired link", "old123", "new", http.StatusConflict, "has expired"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := c.do(t, http.MethodPost, "/admin/"+tt.from+"/duplicate", url.Values{"_csrf": {token}, "id": {tt.id}})
+			wantStatus(t, rec, tt.code)
+			if !strings.Contains(rec.Body.String(), tt.msg) {
+				t.Errorf("body = %q, want it to contain %q", rec.Body, tt.msg)
+			}
+		})
+	}
+	wantStatus(t, c.do(t, http.MethodPost, "/admin/abc123/duplicate", url.Values{"id": {"new"}}), http.StatusForbidden)
+
+	viewer := ts.client()
+	token = viewer.login(t, "viewer")
+	for _, target := range []string{"/admin", "/admin/abc123"} {
+		if strings.Contains(viewer.do(t, http.MethodGet, target, nil).Body.String(), "duplicate-btn") {
+			t.Errorf("%s offers duplicating to a user who may not", target)
+		}
+	}
+	rec := viewer.do(t, http.MethodPost, "/admin/abc123/duplicate", url.Values{"_csrf": {token}, "id": {"new"}})
+	wantStatus(t, rec, http.StatusForbidden)
+
+	if len(ts.store.links) != 3 || ts.store.links["fika"].Payee != "0700000000" {
+		t.Errorf("links changed: %+v", ts.store.links)
+	}
+}
+
 func TestEditValidation(t *testing.T) {
 	ts := newTestServer(t, sqlc.Swosh{ID: "abc123", Payee: "1230000000", Amount: 1})
 	ts.addUser(t, "admin", allAuthorities...)
@@ -718,7 +792,17 @@ func TestAdminWithPostgres(t *testing.T) {
 		t.Errorf("renamed link = %+v, %v", sw, err)
 	}
 
+	duplicate := func(id, newID string) *httptest.ResponseRecorder {
+		return c.do(t, http.MethodPost, "/admin/"+id+"/duplicate", url.Values{"_csrf": {token}, "id": {newID}})
+	}
+	wantStatus(t, duplicate("ab", "fika"), http.StatusConflict)
+	wantStatus(t, duplicate("ab", "copy"), http.StatusCreated)
+	if sw, err := q.GetSwosh(t.Context(), "copy"); err != nil || sw.Amount != 5 || sw.Payee != "0700000000" {
+		t.Errorf("duplicated link = %+v, %v", sw, err)
+	}
+
 	c.header.Set(csrfHeader, token)
+	wantStatus(t, c.do(t, http.MethodDelete, "/admin/copy", nil), http.StatusSeeOther)
 	wantStatus(t, c.do(t, http.MethodDelete, "/admin/fika", nil), http.StatusSeeOther)
 	rec := c.do(t, http.MethodGet, "/admin", nil)
 	if !strings.Contains(rec.Body.String(), "<strong>1</strong> link in total") {

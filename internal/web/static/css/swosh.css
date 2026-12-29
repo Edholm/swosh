@@ -736,6 +736,28 @@ input[type="checkbox"] {
     color: var(--danger);
 }
 
+.links .row-action {
+    padding-block: 0;
+    padding-right: 0.25rem;
+}
+
+.icon-btn {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+.icon-btn:hover {
+    color: var(--text);
+}
+
 @media (max-width: 60rem) {
     .links .secondary {
         display: none;

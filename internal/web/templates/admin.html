@@ -31,6 +31,7 @@
                     <th scope="col" class="secondary">Created</th>
                     <th scope="col" class="secondary">Last accessed</th>
                     <th scope="col">Expires</th>
+                    {{if .CanUpdate}}<td class="row-action"></td>{{end}}
                 </tr>
             </thead>
             <tbody id="link-list">
@@ -46,6 +47,12 @@
                     <td class="secondary"><time datetime="{{.CreatedAt}}" data-relative>{{.CreatedAt}}</time></td>
                     <td class="secondary">{{with .LastAccessedAt}}<time datetime="{{.}}" data-relative>{{.}}</time>{{else}}Never{{end}}</td>
                     <td class="expires">{{with .ExpiresOn}}<time datetime="{{.}}" data-relative>{{.}}</time>{{else}}Never{{end}}</td>
+                    {{if $.CanUpdate}}
+                    <td class="row-action">
+                        <button type="button" class="icon-btn duplicate-btn" data-id="{{.OriginalID}}"
+                                title="Duplicate" aria-label="Duplicate {{.OriginalID}}">{{template "icon" "copy-plus"}}</button>
+                    </td>
+                    {{end}}
                 </tr>
                 {{end}}
             </tbody>
@@ -58,6 +65,7 @@
 </main>
 
 {{if and .Links .CanDelete}}{{template "bulk-bar"}}{{end}}
+{{if and .Links .CanUpdate}}{{template "duplicate-dialog"}}{{end}}
 {{template "delete-dialog"}}
 </body>
 </html>

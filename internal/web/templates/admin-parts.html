@@ -25,6 +25,27 @@
 </div>
 {{end}}
 
+{{define "duplicate-dialog"}}
+<dialog class="dialog" id="duplicate-dialog" aria-labelledby="duplicate-title">
+    <form>
+        <h2 id="duplicate-title">Duplicate <span id="duplicate-what"></span></h2>
+        <p>The new link gets the same number, amount, message and expiry, as last saved.</p>
+        <div class="cells">
+            <div class="cell cell-wide">
+                <label for="duplicate-id">New ID</label>
+                <input class="input" id="duplicate-id" name="id" type="text" maxlength="64"
+                       autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="duplicate-error" required>
+            </div>
+        </div>
+        <p class="error" id="duplicate-error" role="alert" hidden></p>
+        <div class="actions">
+            <button class="btn" id="duplicate-cancel" type="button">Cancel</button>
+            <button class="btn btn-primary" id="duplicate-confirm" type="submit">Duplicate</button>
+        </div>
+    </form>
+</dialog>
+{{end}}
+
 {{define "delete-dialog"}}
 <dialog class="dialog" id="delete-dialog" aria-labelledby="delete-title">
     <form method="dialog">

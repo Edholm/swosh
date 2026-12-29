@@ -15,7 +15,7 @@ connect from a private address and to append the client's address to `X-Forwarde
 which Caddy does by default. Clients whose address is private or unknown are not limited.
 
 Admins log in at `/login` (or with HTTP Basic) and manage links at `/admin`. That needs
-`ROLE_ADMIN`; editing needs `UPDATE` and deleting `DELETE`. Logins are signed cookies,
+`ROLE_ADMIN`; editing and duplicating need `UPDATE` and deleting `DELETE`. Logins are signed cookies,
 valid for 12 hours.
 
 `swosh admin add <username>` creates another admin user with all of those. It asks for
