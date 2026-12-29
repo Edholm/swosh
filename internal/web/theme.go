@@ -6,31 +6,30 @@ import (
 )
 
 // theme is the colour theme picked with the switch in the footer. Without
-// one, the pages follow the system through prefers-color-scheme.
+// one, the pages are light, whatever the system is set to.
 type theme string
 
 const (
-	systemTheme theme = ""
-	lightTheme  theme = "light"
-	darkTheme   theme = "dark"
+	lightTheme theme = "light"
+	darkTheme  theme = "dark"
 )
 
 // themes are the themes the templates are parsed for.
-var themes = []theme{systemTheme, lightTheme, darkTheme}
+var themes = []theme{lightTheme, darkTheme}
 
 const (
 	themeCookie    = "theme"
 	themeCookieAge = 365 * 24 * time.Hour
 )
 
-// requestTheme is the theme picked in the footer, or systemTheme.
+// requestTheme is the theme picked in the footer, or lightTheme.
 func requestTheme(r *http.Request) theme {
 	if c, err := r.Cookie(themeCookie); err == nil {
 		if t, ok := parseTheme(c.Value); ok {
 			return t
 		}
 	}
-	return systemTheme
+	return lightTheme
 }
 
 func parseTheme(s string) (theme, bool) {

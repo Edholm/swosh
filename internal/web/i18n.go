@@ -7,8 +7,6 @@ import (
 	"net/url"
 	"strings"
 	"time"
-
-	"golang.org/x/text/language"
 )
 
 // lang is a language the public pages come in. The admin pages are English
@@ -20,29 +18,25 @@ const (
 	swedish lang = "sv"
 )
 
-// langs are the supported languages. The first is the default, for browsers
-// that ask for neither.
-var langs = []lang{english, swedish}
-
-var langMatcher = language.NewMatcher([]language.Tag{language.English, language.Swedish})
+// langs are the supported languages. The first is the default.
+var langs = []lang{swedish, english}
 
 const (
-	// langCookie holds the language picked with the switch in the footer. It
-	// wins over the browser's Accept-Language.
+	// langCookie holds the language picked with the switch in the footer.
 	langCookie    = "lang"
 	langCookieAge = 365 * 24 * time.Hour
 )
 
 // requestLang is the language to answer r in: the one picked in the footer,
-// else the best match for the browser's languages, else English.
+// else Swedish. The browser's Accept-Language is ignored on purpose: Swish is
+// Swedish, and many Swedes have their browser in English.
 func requestLang(r *http.Request) lang {
 	if c, err := r.Cookie(langCookie); err == nil {
 		if l, ok := parseLang(c.Value); ok {
 			return l
 		}
 	}
-	_, i := language.MatchStrings(langMatcher, r.Header.Get("Accept-Language"))
-	return langs[i]
+	return langs[0]
 }
 
 func parseLang(s string) (lang, bool) {
@@ -88,7 +82,7 @@ func backTo(r *http.Request) string {
 // varyLang marks a response as depending on requestLang, so caches keep one
 // copy per language.
 func varyLang(w http.ResponseWriter) {
-	w.Header().Add("Vary", "Accept-Language, Cookie")
+	w.Header().Add("Vary", "Cookie")
 }
 
 // translation is a message in each language. Messages with arguments are
@@ -173,20 +167,16 @@ var messages = map[string]translation{
 	// The switch offers the other language, named in that language.
 	"lang.switch":      {"Svenska", "English"},
 	"lang.switch.code": {"sv", "en"},
-	"theme.light":      {"Light", "Ljust"},
-	"theme.dark":       {"Dark", "Mörkt"},
-	"github.title":     {"Swosh on GitHub", "Swosh på GitHub"},
+	"theme.light":      {"Light mode", "Ljust läge"},
+	"theme.dark":       {"Dark mode", "Mörkt läge"},
 	"create.link":      {"Create a link", "Skapa en länk"},
 
 	// index.html
 	"index.title":                {"Swosh – payment links for Swish", "Swosh – betallänkar för Swish"},
 	"index.description":          {"Make a short link that opens Swish with your number, the amount and a message filled in.", "Gör en kort länk som öppnar Swish med ditt nummer, beloppet och ett meddelande ifyllt."},
-	"index.eyebrow":              {"Payment links for Swish", "Betallänkar för Swish"},
-	"index.heading":              {"Get paid back", "Få tillbaka pengarna"},
-	"index.heading.accent":       {"in one tap", "med ett tryck"},
-	"index.lead.before":          {"Make a short link that opens", "Gör en kort länk som öppnar"},
-	"index.lead.after":           {"with your number, the amount and a message filled in. Send it to your friends: they tap it and confirm.", "med ditt nummer, beloppet och ett meddelande ifyllt. Skicka den till dina vänner: de trycker på den och bekräftar."},
-	"index.payswith":             {"Your friends pay with Swish, in their own Swish app. Swosh only makes the link.", "Dina vänner betalar med Swish, i sin egen Swish-app. Swosh gör bara länken."},
+	"index.heading":              {"Share a Swish link", "Dela en Swish-länk"},
+	"index.lead":                 {"Enter a number, an amount and a message. The link opens Swish with everything filled in.", "Ange nummer, belopp och meddelande. Länken öppnar Swish med allt ifyllt."},
+	"index.payswith":             {"Your friends pay with Swish, in their own Swish app. On a computer, they scan a QR code.", "Dina vänner betalar med Swish, i sin egen Swish-app. På en dator skannar de en QR-kod."},
 	"form.phone":                 {"Swish number", "Swish-nummer"},
 	"form.phone.clear":           {"Clear the number", "Töm numret"},
 	"form.recent":                {"Recent", "Senaste"},
@@ -213,17 +203,10 @@ var messages = map[string]translation{
 	"form.editable.hint":         {"The payer can change these before paying. The rest is locked.", "Den som betalar kan ändra dessa innan betalningen. Resten är låst."},
 	"form.reset":                 {"Clear", "Töm"},
 	"form.reset.title":           {"Clear the form", "Töm formuläret"},
-	"form.error":                 {"Couldn't create the link", "Kunde inte skapa länken"},
 	"result.ready":               {"Your link is ready", "Din länk är klar"},
 	"result.copy":                {"Copy", "Kopiera"},
 	"result.share":               {"Share", "Dela"},
 	"result.preview":             {"Preview", "Förhandsvisa"},
-	"steps.fill":                 {"Fill in the details", "Fyll i uppgifterna"},
-	"steps.fill.text":            {"Your Swish number, the amount and what it's for.", "Ditt Swish-nummer, beloppet och vad det gäller."},
-	"steps.share":                {"Share the link", "Dela länken"},
-	"steps.share.text":           {"Drop it in the group chat, a text or an email.", "Släng in den i gruppchatten, ett sms eller ett mejl."},
-	"steps.pay":                  {"They tap and pay", "De trycker och betalar"},
-	"steps.pay.text":             {"Swish opens with everything filled in. On a computer, they scan a QR code instead.", "Swish öppnas med allt ifyllt. På en dator skannar de en QR-kod i stället."},
 
 	// swosh.js
 	"js.forget":           {"Forget this number", "Glöm det här numret"},
@@ -247,8 +230,9 @@ var messages = map[string]translation{
 	"preview.og.title":      {"Swish %dkr to %s", "Swisha %d kr till %s"},
 	"preview.og.nomessage":  {"No message given...", "Inget meddelande..."},
 	"preview.title":         {"Swish %d kr to %s · Swosh", "Swisha %d kr till %s · Swosh"},
-	"preview.eyebrow":       {"Payment request", "Betalningsförfrågan"},
+	"preview.heading":       {"Payment request", "Betalningsförfrågan"},
 	"preview.to":            {"To", "Till"},
+	"preview.amount":        {"Amount", "Belopp"},
 	"preview.message":       {"Message", "Meddelande"},
 	"preview.expires":       {"Link expires", "Länken slutar gälla"},
 	"preview.never":         {"Never", "Aldrig"},
@@ -256,9 +240,10 @@ var messages = map[string]translation{
 	"preview.hint":          {"You check and confirm the payment in Swish.", "Du kontrollerar och bekräftar betalningen i Swish."},
 	"preview.hint.editable": {"You check and confirm the payment in Swish, where you can change %s.", "Du kontrollerar och bekräftar betalningen i Swish, där du kan ändra %s."},
 	"preview.qr.alt":        {"QR code to scan with Swish", "QR-kod att skanna med Swish"},
-	"preview.qr":            {"On a computer? Open Swish on your phone and scan the code.", "Sitter du vid en dator? Öppna Swish i telefonen och skanna koden."},
-	"preview.own":           {"Want to get paid back too?", "Vill du också få tillbaka pengar?"},
-	"preview.own.link":      {"Make your own Swosh link", "Gör din egen Swosh-länk"},
+	"preview.qr":            {"Open Swish on your phone and scan the code.", "Öppna Swish i telefonen och skanna koden."},
+	"preview.qr.show":       {"Show the QR code", "Visa QR-koden"},
+	"preview.own":           {"Want to share a Swish link too?", "Vill du också dela en Swish-länk?"},
+	"preview.own.link":      {"Create a link", "Skapa en länk"},
 	"editable.number":       {"the number", "numret"},
 	"editable.amount":       {"the amount", "beloppet"},
 	"editable.message":      {"the message", "meddelandet"},
@@ -267,18 +252,15 @@ var messages = map[string]translation{
 	// notfound.html
 	"notfound.title": {"Link not found", "Länken finns inte"},
 	"notfound.text":  {"This Swosh link doesn't exist or has expired. Ask whoever sent it for a new one.", "Den här Swosh-länken finns inte eller har slutat gälla. Be den som skickade den om en ny."},
-	"notfound.new":   {"Create a new Swosh", "Skapa en ny Swosh"},
 
 	// login.html and logout.html
 	"login.title":     {"Sign in", "Logga in"},
 	"login.heading":   {"Admin sign in", "Logga in som admin"},
-	"login.text":      {"Sign in to manage Swosh links.", "Logga in för att hantera Swosh-länkar."},
 	"login.loggedout": {"You have been logged out.", "Du har loggats ut."},
 	"login.bad":       {"Bad credentials", "Fel användarnamn eller lösenord"},
 	"login.username":  {"Username", "Användarnamn"},
 	"login.password":  {"Password", "Lösenord"},
 	"login.submit":    {"Sign in", "Logga in"},
-	"login.back":      {"Back to Swosh", "Tillbaka till Swosh"},
 	"logout.title":    {"Log out", "Logga ut"},
 	"logout.heading":  {"Log out?", "Logga ut?"},
 	"logout.text":     {"You will have to sign in again to get back to the admin pages.", "Du måste logga in igen för att komma tillbaka till adminsidorna."},

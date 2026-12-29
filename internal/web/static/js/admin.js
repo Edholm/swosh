@@ -12,7 +12,7 @@ function setUpFilter() {
   if (!filter) {
     return;
   }
-  const items = document.querySelectorAll('#link-list > li');
+  const items = document.querySelectorAll('#link-list > tr');
   const noMatches = document.getElementById('no-matches');
   // Phone numbers are stored as "070-123 45 67"; let "0701234567" find them.
   const normalize = function (s) {
@@ -73,8 +73,7 @@ function setUpDelete() {
     ids = toDelete;
     const what = document.getElementById('delete-what');
     if (ids.length === 1) {
-      what.replaceChildren(document.createElement('code'));
-      what.firstChild.textContent = ids[0];
+      what.textContent = ids[0];
       document.getElementById('delete-text').textContent = "The link stops working right away. This can't be undone.";
     } else {
       what.textContent = ids.length + ' links';
@@ -87,8 +86,6 @@ function setUpDelete() {
 
   for (const btn of document.querySelectorAll('button.delete-btn')) {
     btn.addEventListener('click', function (event) {
-      // currentTarget, not target: a click on the icon inside the button has
-      // the icon as its target.
       open([event.currentTarget.dataset.id]);
     });
   }
@@ -115,7 +112,7 @@ function setUpDelete() {
       location.href = '/admin';
     } catch (err) {
       const what = ids.length === 1 ? ids[0] : ids.length + ' links';
-      document.getElementById('delete-error-text').textContent = 'Could not delete ' + what + ': ' + err.message;
+      error.textContent = 'Could not delete ' + what + ': ' + err.message;
       error.hidden = false;
       confirmBtn.disabled = false;
     }
@@ -132,7 +129,7 @@ function setUpBulk(openDelete) {
   const boxes = Array.from(document.querySelectorAll('input.link-select'));
   // Links hidden by the filter can't be seen, so they are never deleted.
   const visible = function (box) {
-    return !box.closest('li').hidden;
+    return !box.closest('tr').hidden;
   };
   const checked = function () {
     return boxes.filter(function (box) {

@@ -100,7 +100,7 @@ func (ts *testServer) addUser(t *testing.T, name string, authorities ...string) 
 	ts.store.users[name] = sqlc.User{Username: name, Password: "{bcrypt}" + string(h), Enabled: true, Authorities: authorities}
 }
 
-// client is a browser with a cookie jar of one cookie.
+// client is a browser in English with a cookie jar of one cookie.
 type client struct {
 	ts     *testServer
 	cookie *http.Cookie
@@ -123,6 +123,7 @@ func (c *client) do(t *testing.T, method, target string, form url.Values) *httpt
 	for k, v := range c.header {
 		req.Header[k] = v
 	}
+	req.AddCookie(&http.Cookie{Name: langCookie, Value: string(english)})
 	if c.cookie != nil {
 		req.AddCookie(c.cookie)
 	}
@@ -307,10 +308,10 @@ func TestMissingAuthority(t *testing.T) {
 
 	c = ts.client()
 	token := c.login(t, "viewer")
-	rec := c.do(t, http.MethodGet, "/admin", nil)
+	rec := c.do(t, http.MethodGet, "/admin/abc123", nil)
 	wantStatus(t, rec, http.StatusOK)
 	if body := rec.Body.String(); strings.Contains(body, "delete-btn") || strings.Contains(body, "Save changes") {
-		t.Error("the list offers buttons the user may not use")
+		t.Error("the edit page offers buttons the user may not use")
 	}
 	form := url.Values{"_csrf": {token}, "id": {"abc123"}, "payee": {"1"}, "amount": {"2"}}
 	wantStatus(t, c.do(t, http.MethodPost, "/admin/abc123", form), http.StatusForbidden)
@@ -585,7 +586,7 @@ func TestAdminPages(t *testing.T) {
 	rec := c.do(t, http.MethodGet, "/admin/", nil)
 	wantStatus(t, rec, http.StatusOK)
 	body := rec.Body.String()
-	for _, want := range []string{"<strong>2</strong> links in total", "Signed in as <strong>admin</strong>", `href="/abc123/qr"`, "2026-10-22T12:00:00Z", "&lt;b&gt;&#34;hi&#34;&lt;/b&gt;"} {
+	for _, want := range []string{"<strong>2</strong> links in total", "Signed in as <strong>admin</strong>", `href="/admin/abc123"`, "2026-10-22T12:00:00Z", "&lt;b&gt;&#34;hi&#34;&lt;/b&gt;"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("list is missing %s", want)
 		}

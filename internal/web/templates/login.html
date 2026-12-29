@@ -1,49 +1,36 @@
 <!DOCTYPE html>
-<html lang="{{lang}}"{{with theme}} data-theme="{{.}}"{{end}}>
+<html lang="{{lang}}" data-theme="{{theme}}">
 <head>
     <title>{{t "login.title"}} · Swosh</title>
     {{template "head"}}
 </head>
 <body>
-<header class="container topbar">
+<header class="topbar">
     {{template "brand"}}
 </header>
 
-<main class="container center-page">
-    <div class="card narrow-card">
-        <span class="icon-badge">{{template "icon" "lock"}}</span>
-        <h1>{{t "login.heading"}}</h1>
-        <p>{{t "login.text"}}</p>
-        {{if .LoggedOut}}
-        <div class="alert alert-success" role="status">
-            {{template "icon" "circle-check"}}<p>{{t "login.loggedout"}}</p>
-        </div>
-        {{end}}
-        {{with .Error}}
-        <div class="alert alert-danger" role="alert">{{template "icon" "circle-alert"}}<p>{{.}}</p></div>
-        {{end}}
-        <form method="post" action="/login" class="form">
+<main class="notice">
+    <h1>{{t "login.heading"}}</h1>
+    {{if .LoggedOut}}<p role="status">{{t "login.loggedout"}}</p>{{end}}
+    {{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+    <div class="slip">
+        <form method="post" action="/login">
             {{with .Next}}<input type="hidden" name="next" value="{{.}}">{{end}}
-            <div class="field">
-                <label class="label" for="username">{{t "login.username"}}</label>
-                <div class="control">
-                    {{template "icon" "user-round"}}
+            <div class="cells">
+                <div class="cell">
+                    <label for="username">{{t "login.username"}}</label>
                     <input class="input" type="text" id="username" name="username" value="{{.Username}}"
                            autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
                 </div>
-            </div>
-            <div class="field">
-                <label class="label" for="password">{{t "login.password"}}</label>
-                <div class="control">
-                    {{template "icon" "lock"}}
+                <div class="cell">
+                    <label for="password">{{t "login.password"}}</label>
                     <input class="input" type="password" id="password" name="password"
                            autocomplete="current-password" required>
                 </div>
             </div>
-            <button type="submit" class="btn btn-primary btn-lg btn-block">{{template "icon" "log-in"}} {{t "login.submit"}}</button>
+            <button type="submit" class="btn btn-primary">{{t "login.submit"}}</button>
         </form>
     </div>
-    <a href="/" class="back-link">{{template "icon" "arrow-left"}} {{t "login.back"}}</a>
 </main>
 </body>
 </html>

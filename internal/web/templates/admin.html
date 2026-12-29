@@ -1,32 +1,59 @@
 <!DOCTYPE html>
-<html lang="en"{{with theme}} data-theme="{{.}}"{{end}}>
+<html lang="en" data-theme="{{theme}}">
 <head>
     <title>Links · Swosh admin</title>
     {{template "admin-head" .}}
 </head>
-<body>
+<body class="wide">
 {{template "admin-topbar" .}}
 
-<main class="container admin">
+<main>
     <div class="page-head">
         <div>
             <h1>Links</h1>
             <p class="muted"><strong>{{.Count}}</strong> {{if eq .Count 1}}link{{else}}links{{end}} in total</p>
         </div>
         {{if .Links}}
-        <div class="control search">
-            {{template "icon" "search"}}
-            <input class="input" type="search" id="filter" placeholder="Filter by id, number or message"
-                   aria-label="Filter links" autocomplete="off">
-        </div>
+        <input class="input search" type="search" id="filter" placeholder="Filter by id, number or message"
+               aria-label="Filter links" autocomplete="off">
         {{end}}
     </div>
-    {{template "admin-error" .}}
     {{if .Links}}
-    {{template "admin-links" .}}
-    <p class="empty" id="no-matches" hidden>No links match the filter.</p>
+    <div class="table-wrap">
+        <table class="links">
+            <thead>
+                <tr>
+                    {{if .CanDelete}}<td class="select"></td>{{end}}
+                    <th scope="col">Link</th>
+                    <th scope="col" class="amount">Amount</th>
+                    <th scope="col">Number</th>
+                    <th scope="col">Message</th>
+                    <th scope="col" class="secondary">Created</th>
+                    <th scope="col" class="secondary">Last accessed</th>
+                    <th scope="col">Expires</th>
+                </tr>
+            </thead>
+            <tbody id="link-list">
+                {{range .Links}}
+                <tr data-search="{{.OriginalID}} {{.Payee}} {{.Description}}">
+                    {{if $.CanDelete}}
+                    <td class="select"><input type="checkbox" class="link-select" value="{{.OriginalID}}" aria-label="Select {{.OriginalID}}"></td>
+                    {{end}}
+                    <th scope="row"><a href="/admin/{{.OriginalID}}">{{.OriginalID}}</a></th>
+                    <td class="amount">{{.Amount}} kr</td>
+                    <td>{{.Payee}}</td>
+                    <td class="message" title="{{.Description}}">{{.Description}}</td>
+                    <td class="secondary"><time datetime="{{.CreatedAt}}" data-relative>{{.CreatedAt}}</time></td>
+                    <td class="secondary">{{with .LastAccessedAt}}<time datetime="{{.}}" data-relative>{{.}}</time>{{else}}Never{{end}}</td>
+                    <td class="expires">{{with .ExpiresOn}}<time datetime="{{.}}" data-relative>{{.}}</time>{{else}}Never{{end}}</td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    <p id="no-matches" hidden>No links match the filter.</p>
     {{else}}
-    <p class="empty">No links yet. <a href="/">Create one</a></p>
+    <p>No links yet. <a href="/">Create a link</a></p>
     {{end}}
 </main>
 

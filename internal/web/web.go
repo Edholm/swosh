@@ -128,7 +128,14 @@ func (s *server) routes() http.Handler {
 	files := http.FileServerFS(static)
 	_ = fs.WalkDir(static, ".", func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
-			mux.Handle("GET /"+p, files)
+			mux.HandleFunc("GET /"+p, func(w http.ResponseWriter, r *http.Request) {
+				// Embedded files have no modification time, so browsers
+				// would fetch the font anew on every page.
+				if strings.HasSuffix(p, ".woff2") {
+					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				}
+				files.ServeHTTP(w, r)
+			})
 		}
 		return err
 	})

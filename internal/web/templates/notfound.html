@@ -1,21 +1,18 @@
 <!DOCTYPE html>
-<html lang="{{lang}}"{{with theme}} data-theme="{{.}}"{{end}}>
+<html lang="{{lang}}" data-theme="{{theme}}">
 <head>
     <title>{{t "notfound.title"}} · Swosh</title>
     {{template "head"}}
 </head>
 <body>
-<header class="container topbar">
+<header class="topbar">
     {{template "brand"}}
 </header>
 
-<main class="container center-page">
-    <div class="card narrow-card notfound">
-        <img class="illustration" src="/img/notfound.svg" alt="" width="240" height="160">
-        <h1>{{t "notfound.title"}}</h1>
-        <p>{{t "notfound.text"}}</p>
-        <a href="/" class="btn btn-primary btn-block">{{template "icon" "plus"}} {{t "notfound.new"}}</a>
-    </div>
+<main class="notice">
+    <h1>{{t "notfound.title"}}</h1>
+    <p>{{t "notfound.text"}}</p>
+    <a href="/">{{t "create.link"}}</a>
 </main>
 
 {{template "footer"}}

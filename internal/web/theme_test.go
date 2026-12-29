@@ -47,26 +47,30 @@ func TestThemedPages(t *testing.T) {
 		cookie        string
 		want, notWant []string
 	}{
-		{"", []string{
-			`<html lang="en">`,
-			`<meta name="color-scheme" content="light dark">`,
-			`<source srcset="/img/swish-logo-dark.png" media="(prefers-color-scheme: dark)">`,
-			`href="/theme?t=dark"`,
-			`href="/theme?t=light"`,
-		}, []string{`data-theme`}},
 		{"dark", []string{
-			`<html lang="en" data-theme="dark">`,
+			`<html lang="sv" data-theme="dark">`,
 			`<meta name="color-scheme" content="dark">`,
-			`<img src="/img/swish-logo-dark.png"`,
+			`src="/img/swish-logo-dark.png"`,
 			`href="/theme?t=light"`,
 		}, []string{`href="/theme?t=dark"`, `swish-logo-light.png`}},
 		{"light", []string{
-			`<html lang="en" data-theme="light">`,
+			`<html lang="sv" data-theme="light">`,
 			`<meta name="color-scheme" content="light">`,
-			`<img src="/img/swish-logo-light.png"`,
+			`src="/img/swish-logo-light.png"`,
 			`href="/theme?t=dark"`,
 		}, []string{`href="/theme?t=light"`, `swish-logo-dark.png`}},
-		{"pink", []string{`<html lang="en">`}, []string{`data-theme`}},
+		{"", []string{
+			`<html lang="sv" data-theme="light">`,
+			`<meta name="color-scheme" content="light">`,
+			`src="/img/swish-logo-light.png"`,
+			`href="/theme?t=dark"`,
+		}, []string{`href="/theme?t=light"`, `swish-logo-dark.png`}},
+		{"pink", []string{
+			`<html lang="sv" data-theme="light">`,
+			`<meta name="color-scheme" content="light">`,
+			`src="/img/swish-logo-light.png"`,
+			`href="/theme?t=dark"`,
+		}, []string{`href="/theme?t=light"`, `swish-logo-dark.png`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.cookie, func(t *testing.T) {

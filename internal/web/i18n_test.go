@@ -17,16 +17,11 @@ func TestRequestLang(t *testing.T) {
 		name, cookie, accept string
 		want                 lang
 	}{
-		{"nothing", "", "", english},
-		{"Swedish browser", "", "sv-SE,sv;q=0.9,en;q=0.8", swedish},
-		{"Finland Swedish", "", "sv-FI", swedish},
-		{"English first", "", "en-US,sv;q=0.5", english},
-		{"Swedish as the fallback", "", "de-DE,sv;q=0.5", swedish},
-		{"neither", "", "de-DE,fr;q=0.5", english},
-		{"garbage", "", ";;;", english},
-		{"cookie wins", "en", "sv-SE", english},
-		{"cookie alone", "sv", "", swedish},
-		{"unknown cookie", "de", "sv-SE", swedish},
+		{"nothing", "", "", swedish},
+		{"English browser", "", "en-US,en;q=0.9", swedish},
+		{"picked English", "en", "sv-SE", english},
+		{"picked Swedish", "sv", "en-US", swedish},
+		{"unknown cookie", "de", "en-US", swedish},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -44,11 +39,11 @@ func TestRequestLang(t *testing.T) {
 	}
 }
 
-// doIn is ts.do with the browser asking for l.
+// doIn is ts.do with l picked in the footer.
 func (ts *testServer) doIn(t *testing.T, l lang, method, target, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), method, target, strings.NewReader(body))
-	req.Header.Set("Accept-Language", string(l))
+	req.AddCookie(&http.Cookie{Name: langCookie, Value: string(l)})
 	rec := httptest.NewRecorder()
 	ts.handler.ServeHTTP(rec, req)
 	return rec
@@ -65,9 +60,9 @@ func TestSwedishPages(t *testing.T) {
 		want   []string
 	}{
 		{"/", http.StatusOK, []string{
-			`<html lang="sv">`,
+			`<html lang="sv" data-theme="light">`,
 			`<title>Swosh – betallänkar för Swish</title>`,
-			`<span>Skapa en länk</span>`,
+			`>Skapa en länk</button>`,
 			`"copied":"Kopierad!"`,
 			`<a href="/lang?l=en" class="lang-switch" lang="en"`,
 		}},
@@ -85,7 +80,7 @@ func TestSwedishPages(t *testing.T) {
 		if rec.Code != tt.code {
 			t.Errorf("GET %s = %d, want %d", tt.target, rec.Code, tt.code)
 		}
-		if got := rec.Header().Get("Vary"); got != "Accept-Language, Cookie" {
+		if got := rec.Header().Get("Vary"); got != "Cookie" {
 			t.Errorf("GET %s: Vary = %q", tt.target, got)
 		}
 		body := rec.Body.String()

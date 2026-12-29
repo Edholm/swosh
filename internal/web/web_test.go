@@ -115,6 +115,7 @@ func newTestServer(t *testing.T, links ...sqlc.Swosh) *testServer {
 	return &testServer{server: s, store: store, qr: qr, handler: s.routes()}
 }
 
+// do sends a request with English picked, which most tests check the texts in.
 func (ts *testServer) do(t *testing.T, method, target, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	var r io.Reader
@@ -122,6 +123,7 @@ func (ts *testServer) do(t *testing.T, method, target, body string) *httptest.Re
 		r = strings.NewReader(body)
 	}
 	req := httptest.NewRequestWithContext(t.Context(), method, target, r)
+	req.AddCookie(&http.Cookie{Name: langCookie, Value: string(english)})
 	rec := httptest.NewRecorder()
 	ts.handler.ServeHTTP(rec, req)
 	return rec
@@ -289,7 +291,7 @@ func TestQR(t *testing.T) {
 
 func TestIndexAndStaticFiles(t *testing.T) {
 	ts := newTestServer(t)
-	for _, target := range []string{"/", "/css/swosh.css", "/js/swosh.js", "/js/preview.js", "/js/time.js", "/img/icon.svg", "/img/icons.svg", "/img/og.png"} {
+	for _, target := range []string{"/", "/css/swosh.css", "/js/swosh.js", "/js/preview.js", "/js/time.js", "/img/icon.svg", "/img/icons.svg", "/img/og.png", "/font/familjen-grotesk.woff2"} {
 		if rec := ts.do(t, http.MethodGet, target, ""); rec.Code != http.StatusOK {
 			t.Errorf("GET %s = %d, want 200", target, rec.Code)
 		}

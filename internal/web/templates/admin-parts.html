@@ -6,148 +6,34 @@
 {{end}}
 
 {{define "admin-topbar"}}
-<header class="container topbar">
+<header class="topbar">
     {{template "brand"}}
     <nav class="nav">
-        <span class="nav-user">{{template "icon" "user-round"}}<span>Signed in as <strong>{{.User}}</strong></span></span>
-        <a href="/logout" class="btn btn-ghost">{{template "icon" "log-out"}} Log out</a>
+        <span class="muted">Signed in as <strong>{{.User}}</strong></span>
+        <a href="/logout">Log out</a>
     </nav>
 </header>
-{{end}}
-
-{{define "admin-error"}}
-{{with .Error}}
-<div class="alert alert-danger" role="alert">{{template "icon" "circle-alert"}}<p>{{.}}</p></div>
-{{end}}
-{{end}}
-
-{{/* admin-links lists links as rows that open into their edit forms. A list
-     of one, like the single link page, starts open. */}}
-{{define "admin-links"}}
-<ul class="link-list" id="link-list">
-    {{range .Links}}
-    <li data-search="{{.OriginalID}} {{.Payee}} {{.Description}}"{{if $.CanDelete}} class="selectable"{{end}}>
-        {{if $.CanDelete}}
-        <input type="checkbox" class="link-select" value="{{.OriginalID}}" aria-label="Select {{.OriginalID}}">
-        {{end}}
-        <details class="link"{{if eq (len $.Links) 1}} open{{end}}>
-            <summary>
-                <span class="link-id">{{.OriginalID}}</span>
-                <span class="link-amount">{{.Amount}} kr</span>
-                <span class="link-payee">{{.Payee}}</span>
-                <span class="link-desc">{{.Description}}</span>
-                <span class="link-created" title="Created">
-                    {{template "icon" "plus"}}<time datetime="{{.CreatedAt}}" data-relative>{{.CreatedAt}}</time>
-                </span>
-                <span class="link-accessed" title="Last accessed">
-                    {{template "icon" "eye"}}{{with .LastAccessedAt}}<time datetime="{{.}}" data-relative>{{.}}</time>{{else}}Never{{end}}
-                </span>
-                <span class="link-expiry badge">
-                    {{template "icon" "clock"}}
-                    {{with .ExpiresOn}}<time datetime="{{.}}" data-relative>{{.}}</time>{{else}}Never{{end}}
-                </span>
-                <svg class="icon link-chevron" aria-hidden="true"><use href="/img/icons.svg#chevron-down"></use></svg>
-            </summary>
-            <div class="link-panel">
-                <div class="link-toolbar">
-                    <a href="/{{.OriginalID}}" target="_blank" rel="noopener" class="btn btn-sm">
-                        {{template "icon" "external-link"}} Open
-                    </a>
-                    <a href="/{{.OriginalID}}/qr" target="_blank" rel="noopener" class="btn btn-sm"
-                       title="QR code from Swish">{{template "icon" "qr-code"}} QR code</a>
-                    <a href="/admin/{{.OriginalID}}" class="btn btn-sm btn-ghost">{{template "icon" "link"}} Permalink</a>
-                </div>
-                <form class="link-form" action="/admin/{{.OriginalID}}" method="post">
-                    <input name="originalId" value="{{.OriginalID}}" hidden>
-                    {{with $.CSRF}}<input type="hidden" name="_csrf" value="{{.}}">{{end}}
-                    <div class="field span-2">
-                        <label class="label" for="swosh-id-{{.OriginalID}}">ID</label>
-                        <input class="input" name="id" type="text" value="{{.ID}}" id="swosh-id-{{.OriginalID}}"
-                               autocomplete="off" spellcheck="false" required>
-                    </div>
-                    <div class="field span-4">
-                        <label class="label" for="swosh-payee-{{.OriginalID}}">Phone number</label>
-                        <div class="input-group">
-                            <input class="input input-number" name="payee" type="text" value="{{.Payee}}"
-                                   id="swosh-payee-{{.OriginalID}}" autocomplete="off" required>
-                            <a href="https://www.hitta.se/s%C3%B6k?vad={{.Payee}}" target="_blank" rel="noopener"
-                               class="btn" title="Look the number up on hitta.se">{{template "icon" "search"}} hitta.se</a>
-                        </div>
-                    </div>
-                    <div class="field span-2">
-                        <label class="label" for="swosh-amount-{{.OriginalID}}">Amount</label>
-                        <div class="control">
-                            <input class="input input-number" name="amount" type="number" value="{{.Amount}}"
-                                   id="swosh-amount-{{.OriginalID}}" min="0" required>
-                            <span class="control-suffix">kr</span>
-                        </div>
-                    </div>
-                    <div class="field span-4">
-                        <label class="label" for="swosh-message-{{.OriginalID}}">Message</label>
-                        <input class="input" name="description" type="text" value="{{.Description}}"
-                               id="swosh-message-{{.OriginalID}}" placeholder="No message">
-                    </div>
-                    <div class="field span-3">
-                        <label class="label" for="swosh-expires-{{.OriginalID}}">Expires</label>
-                        {{/* admin.js shows expiresOn, in UTC, as the reader's local time and
-                             writes changes back. Without it the expiry is kept as it is. */}}
-                        <input name="expiresOn" type="hidden" value="{{.ExpiresOn}}">
-                        <input class="input input-number expires-local" type="datetime-local"
-                               id="swosh-expires-{{.OriginalID}}" aria-describedby="swosh-expires-hint-{{.OriginalID}}">
-                        <p class="hint" id="swosh-expires-hint-{{.OriginalID}}">Leave blank to never expire.</p>
-                    </div>
-                    <p class="link-meta">
-                        <span>{{template "icon" "plus"}} Created <time datetime="{{.CreatedAt}}">{{.CreatedAt}}</time></span>
-                        <span>{{template "icon" "eye"}} Last accessed {{with .LastAccessedAt}}<time datetime="{{.}}">{{.}}</time>{{else}}never{{end}}</span>
-                    </p>
-                    {{if or .CanUpdate .CanDelete}}
-                    <div class="form-actions">
-                        {{if .CanDelete}}
-                        <button data-id="{{.OriginalID}}" type="button" class="btn btn-danger delete-btn">
-                            {{template "icon" "trash-2"}} Delete
-                        </button>
-                        {{end}}
-                        {{if .CanUpdate}}
-                        <button type="submit" class="btn btn-primary form-actions-end">
-                            {{template "icon" "save"}} Save changes
-                        </button>
-                        {{end}}
-                    </div>
-                    {{end}}
-                </form>
-            </div>
-        </details>
-    </li>
-    {{end}}
-</ul>
 {{end}}
 
 {{/* bulk-bar floats at the bottom of the list page while links are checked. */}}
 {{define "bulk-bar"}}
 <div class="bulk-bar" id="bulk-bar" role="region" aria-label="Selected links" hidden>
-    <span class="bulk-count"><strong id="bulk-count">0</strong> selected</span>
-    <button type="button" class="btn btn-sm btn-ghost" id="bulk-all">Select all</button>
-    <button type="button" class="btn btn-sm btn-ghost" id="bulk-clear">Clear</button>
-    <button type="button" class="btn btn-sm btn-danger-solid" id="bulk-delete">
-        {{template "icon" "trash-2"}} Delete
-    </button>
+    <span><strong id="bulk-count">0</strong> selected</span>
+    <button type="button" class="btn" id="bulk-all">Select all</button>
+    <button type="button" class="btn" id="bulk-clear">Clear</button>
+    <button type="button" class="btn btn-danger" id="bulk-delete">Delete</button>
 </div>
 {{end}}
 
 {{define "delete-dialog"}}
 <dialog class="dialog" id="delete-dialog" aria-labelledby="delete-title">
     <form method="dialog">
-        <span class="icon-badge icon-badge-danger">{{template "icon" "trash-2"}}</span>
         <h2 id="delete-title">Delete <span id="delete-what"></span>?</h2>
         <p id="delete-text"></p>
-        <div class="alert alert-danger" id="delete-error" role="alert" hidden>
-            {{template "icon" "circle-alert"}}<p id="delete-error-text"></p>
-        </div>
-        <div class="form-actions-end">
-            <button class="btn btn-ghost" value="cancel">Cancel</button>
-            <button class="btn btn-danger-solid" id="delete-confirm" type="button">
-                {{template "icon" "trash-2"}} Delete
-            </button>
+        <p class="error" id="delete-error" role="alert" hidden></p>
+        <div class="actions">
+            <button class="btn" value="cancel">Cancel</button>
+            <button class="btn btn-danger" id="delete-confirm" type="button">Delete</button>
         </div>
     </form>
 </dialog>

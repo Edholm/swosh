@@ -9,7 +9,6 @@ document.addEventListener('DOMContentLoaded', function () {
   const count = document.getElementById('message-count');
   const createBtn = document.getElementById('create-btn');
   const error = document.getElementById('create-error');
-  const errorText = document.getElementById('create-error-text');
   const result = document.getElementById('result');
   const resultUrl = document.getElementById('result-url');
   const copyBtn = document.getElementById('copy-btn');
@@ -28,7 +27,6 @@ document.addEventListener('DOMContentLoaded', function () {
   // People mostly make links to their own number, so the last few numbers
   // are kept on this device: the latest fills the field and all of them are
   // offered as buttons below it.
-  const recent = document.getElementById('recent-numbers');
   const recentList = document.getElementById('recent-list');
   let numbers = loadNumbers();
   phone.value = numbers[0] || '';
@@ -37,7 +35,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function renderNumbers() {
     recentList.replaceChildren(...numbers.map(numberChip));
-    recent.hidden = numbers.length === 0;
     markCurrentNumber();
   }
 
@@ -81,6 +78,10 @@ document.addEventListener('DOMContentLoaded', function () {
     for (const pick of recentList.querySelectorAll('.chip-pick')) {
       pick.setAttribute('aria-current', String(pick.dataset.key === key));
     }
+    // A lone number that is already in the field isn't worth repeating.
+    recentList.hidden = numbers.every(function (n) {
+      return numberKey(n) === key;
+    });
   }
 
   function rememberNumber(number) {
@@ -264,17 +265,17 @@ document.addEventListener('DOMContentLoaded', function () {
   // showError shows reason and marks the field the server said it is about,
   // if any.
   function showError(reason, field) {
-    errorText.textContent = reason;
+    error.textContent = reason;
     error.hidden = false;
     result.hidden = true;
     const input = {phone: phone, amount: amount, message: message}[field];
     if (input) {
       markInvalid(input);
     }
-    const card = form.closest('.card');
-    card.classList.remove('shake');
-    void card.offsetWidth; // restart the animation
-    card.classList.add('shake');
+    const slip = document.getElementById('slip');
+    slip.classList.remove('shake');
+    void slip.offsetWidth; // restart the animation
+    slip.classList.add('shake');
   }
 
   function hideError() {
@@ -299,8 +300,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   function setCopied(copied) {
-    copyBtn.querySelector('use').setAttribute('href', '/img/icons.svg#' + (copied ? 'check' : 'copy'));
-    copyBtn.querySelector('span').textContent = copied ? msg('copied') : msg('copy');
+    copyBtn.textContent = copied ? msg('copied') : msg('copy');
   }
 
   shareBtn.addEventListener('click', function () {
