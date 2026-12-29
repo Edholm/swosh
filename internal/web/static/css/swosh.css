@@ -236,6 +236,23 @@ a:hover {
     border-color: var(--danger);
 }
 
+/* A button that looks like the links next to it. */
+.link-btn {
+    padding: 0;
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.link-btn:hover {
+    text-decoration-thickness: 2px;
+}
+
 .actions {
     display: flex;
     flex-wrap: wrap;

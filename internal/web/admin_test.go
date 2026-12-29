@@ -674,6 +674,9 @@ func TestAdminPages(t *testing.T) {
 	if strings.Contains(rec.Body.String(), "abc123") {
 		t.Error("single page shows other links")
 	}
+	if want := `data-url="https://test.swosh.me/def456"`; !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("single page is missing %s", want)
+	}
 	wantStatus(t, c.do(t, http.MethodGet, "/admin/nope12", nil), http.StatusNotFound)
 }
 

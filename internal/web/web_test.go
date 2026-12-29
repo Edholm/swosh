@@ -323,7 +323,7 @@ func TestQR(t *testing.T) {
 
 func TestIndexAndStaticFiles(t *testing.T) {
 	ts := newTestServer(t)
-	for _, target := range []string{"/", "/css/swosh.css", "/js/swosh.js", "/js/preview.js", "/js/time.js", "/img/icon.svg", "/img/icons.svg", "/img/og.png", "/font/familjen-grotesk.woff2"} {
+	for _, target := range []string{"/", "/css/swosh.css", "/js/swosh.js", "/js/preview.js", "/js/copy.js", "/js/time.js", "/img/icon.svg", "/img/icons.svg", "/img/og.png", "/font/familjen-grotesk.woff2"} {
 		if rec := ts.do(t, http.MethodGet, target, ""); rec.Code != http.StatusOK {
 			t.Errorf("GET %s = %d, want 200", target, rec.Code)
 		}

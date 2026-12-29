@@ -14,6 +14,8 @@
     {{range .Links}}
     <p class="edit-links">
         <a href="/{{.OriginalID}}" target="_blank" rel="noopener">Open</a>
+        {{/* copy.js shows it where the browser can copy. */}}
+        <button type="button" class="link-btn copy-link" data-url="{{$.BaseURL}}/{{.OriginalID}}" data-copied="Copied!" aria-live="polite" hidden>Copy link</button>
         <a href="/{{.OriginalID}}/qr" target="_blank" rel="noopener">QR code</a>
         <a href="https://www.hitta.se/s%C3%B6k?vad={{.Payee}}" target="_blank" rel="noopener">Look up the number on hitta.se</a>
     </p>

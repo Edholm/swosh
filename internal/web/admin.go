@@ -28,9 +28,10 @@ var validID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 var reservedIDs = []string{"admin", "api", "lang", "login", "logout", "theme"}
 
 type adminPage struct {
-	User  string
-	CSRF  string
-	Error string
+	BaseURL string
+	User    string
+	CSRF    string
+	Error   string
 	// Count, CanUpdate and CanDelete are used on the list page only.
 	Count     int
 	CanUpdate bool
@@ -57,7 +58,7 @@ type adminLink struct {
 }
 
 func (s *server) newAdminPage(p *principal) adminPage {
-	return adminPage{User: p.Name, CSRF: s.csrfToken(p)}
+	return adminPage{BaseURL: s.baseURL(), User: p.Name, CSRF: s.csrfToken(p)}
 }
 
 func (s *server) adminLinkOf(sw sqlc.Swosh, p *principal) adminLink {
