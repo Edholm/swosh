@@ -23,8 +23,8 @@ const (
 )
 
 // missLimiter stops clients from finding links by trying ids, which are only
-// two words. Each client has a bucket of tokens, and opening an unknown link
-// costs one. Links that exist are free.
+// two words for links that expire. Each client has a bucket of tokens, and
+// opening an unknown link costs one. Links that exist are free.
 type missLimiter struct {
 	mu      sync.Mutex
 	buckets *lru.Cache[netip.Prefix, *bucket]

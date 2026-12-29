@@ -1,31 +1,57 @@
-// Package linkid makes the ids of new links. They are two words, like
-// "brave-otter" or "modig-utter", so that people can read them out and type
-// them without mixing up characters.
+// Package linkid makes the ids of new links. They are one or more adjectives and
+// a noun, like "brave-otter" or "glad-modig-utter", so that people can read them
+// out and type them without mixing up characters.
 package linkid
 
 import (
 	"crypto/rand"
 	"math/big"
+	"slices"
+	"strings"
 )
 
-// English returns a random English adjective and noun joined by a hyphen.
+// English returns the given number of random English adjectives, all different,
+// and a noun, joined by hyphens.
 //
-// Each language has a few hundred thousand ids, so the caller must retry when a
-// link is taken. So few can be guessed, which internal/web limits.
-func English() string {
-	return pick(englishAdjectives) + "-" + pick(englishNouns)
+// With one adjective each language has a few hundred thousand ids, so the caller
+// must retry when a link is taken. So few can be guessed, which internal/web
+// limits. Every further adjective gives hundreds of times more.
+func English(adjectives int) string {
+	words := pickDistinct(englishAdjectives, adjectives)
+	return strings.Join(append(words, pick(englishNouns)), "-")
 }
 
 // Swedish is like English, with Swedish words that have no å, ä or ö. The
-// adjective agrees with the noun: "glad-utter" but "glatt-lejon".
-func Swedish() string {
-	a := pick(swedishAdjectives)
+// adjectives agree with the noun: "glad-utter" but "glatt-lejon".
+func Swedish(adjectives int) string {
 	// Every id is equally likely, whichever list its noun is in.
 	i := randN(len(swedishEnNouns) + len(swedishEttNouns))
-	if i < len(swedishEnNouns) {
-		return a.en + "-" + swedishEnNouns[i]
+	ett := i >= len(swedishEnNouns)
+	var words []string
+	for _, a := range pickDistinct(swedishAdjectives, adjectives) {
+		if ett {
+			words = append(words, a.ett)
+		} else {
+			words = append(words, a.en)
+		}
 	}
-	return a.ett + "-" + swedishEttNouns[i-len(swedishEnNouns)]
+	if ett {
+		words = append(words, swedishEttNouns[i-len(swedishEnNouns)])
+	} else {
+		words = append(words, swedishEnNouns[i])
+	}
+	return strings.Join(words, "-")
+}
+
+// pickDistinct returns n different random words. n must be far below len(words).
+func pickDistinct[T comparable](words []T, n int) []T {
+	var picked []T
+	for len(picked) < n {
+		if w := pick(words); !slices.Contains(picked, w) {
+			picked = append(picked, w)
+		}
+	}
+	return picked
 }
 
 func pick[T any](words []T) T {

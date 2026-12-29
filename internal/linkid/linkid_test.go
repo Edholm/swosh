@@ -9,42 +9,58 @@ import (
 )
 
 func TestEnglish(t *testing.T) {
-	testIDs(t, English, func(adj, noun string) bool {
-		return slices.Contains(englishAdjectives, adj) && slices.Contains(englishNouns, noun)
+	testIDs(t, English, func(adjs []string, noun string) bool {
+		return slices.Contains(englishNouns, noun) &&
+			!slices.ContainsFunc(adjs, func(adj string) bool { return !slices.Contains(englishAdjectives, adj) })
 	})
 }
 
 // TestSwedish also checks that adjectives agree with their nouns.
 func TestSwedish(t *testing.T) {
+	var enForms, ettForms []string
+	for _, a := range swedishAdjectives {
+		enForms = append(enForms, a.en)
+		ettForms = append(ettForms, a.ett)
+	}
 	var en, ett int
-	testIDs(t, Swedish, func(adj, noun string) bool {
-		if slices.Contains(swedishEttNouns, noun) {
+	testIDs(t, Swedish, func(adjs []string, noun string) bool {
+		forms := enForms
+		switch {
+		case slices.Contains(swedishEnNouns, noun):
+			en++
+		case slices.Contains(swedishEttNouns, noun):
 			ett++
-			return slices.ContainsFunc(swedishAdjectives, func(a adjective) bool { return a.ett == adj })
+			forms = ettForms
+		default:
+			return false
 		}
-		en++
-		return slices.Contains(swedishEnNouns, noun) &&
-			slices.ContainsFunc(swedishAdjectives, func(a adjective) bool { return a.en == adj })
+		return !slices.ContainsFunc(adjs, func(adj string) bool { return !slices.Contains(forms, adj) })
 	})
 	if en == 0 || ett == 0 {
 		t.Errorf("got %d en words and %d ett words, want some of both", en, ett)
 	}
 }
 
-func testIDs(t *testing.T, newID func() string, valid func(adj, noun string) bool) {
+func testIDs(t *testing.T, newID func(adjectives int) string, valid func(adjs []string, noun string) bool) {
 	t.Helper()
-	seen := map[string]bool{}
-	for range 1000 {
-		id := newID()
-		adj, noun, _ := strings.Cut(id, "-")
-		if !valid(adj, noun) {
-			t.Fatalf("got %q, want adjective-noun", id)
+	for _, adjectives := range []int{1, 2} {
+		seen := map[string]bool{}
+		for range 1000 {
+			id := newID(adjectives)
+			words := strings.Split(id, "-")
+			adjs, noun := words[:len(words)-1], words[len(words)-1]
+			if len(adjs) != adjectives || !valid(adjs, noun) {
+				t.Fatalf("got %q, want %d adjectives and a noun", id, adjectives)
+			}
+			if adjectives == 2 && adjs[0] == adjs[1] {
+				t.Fatalf("got %q, which repeats an adjective", id)
+			}
+			seen[id] = true
 		}
-		seen[id] = true
-	}
-	// About 2 repeats are expected.
-	if len(seen) < 980 {
-		t.Errorf("1000 ids had only %d distinct values", len(seen))
+		// About 2 repeats are expected with one adjective.
+		if len(seen) < 980 {
+			t.Errorf("1000 ids with %d adjectives had only %d distinct values", adjectives, len(seen))
+		}
 	}
 }
 

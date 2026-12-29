@@ -72,7 +72,7 @@ type server struct {
 	Config
 	tmpl        map[look]*template.Template
 	now         func() time.Time
-	newID       func(lang) string
+	newID       func(l lang, forever bool) string
 	signer      *auth.Signer
 	misses      *missLimiter
 	crossOrigin *http.CrossOriginProtection
@@ -385,12 +385,18 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, createResponse{ID: sw.ID, URL: s.baseURL() + "/" + sw.ID})
 }
 
-// newID returns a random link id with words in l.
-func newID(l lang) string {
-	if l == english {
-		return linkid.English()
+// newID returns a random link id with words in l. It is two words, or three for
+// a link that lasts forever: those keep their ids taken, so they would use up
+// the two-word ones, and they are around longer for someone to guess.
+func newID(l lang, forever bool) string {
+	adjectives := 1
+	if forever {
+		adjectives = 2
 	}
-	return linkid.Swedish()
+	if l == english {
+		return linkid.English(adjectives)
+	}
+	return linkid.Swedish(adjectives)
 }
 
 // insert stores n under a new random id in l, retrying if the id is taken.
@@ -399,7 +405,7 @@ func (s *server) insert(ctx context.Context, l lang, n newSwosh) (sqlc.Swosh, er
 	for range createAttempts {
 		var sw sqlc.Swosh
 		sw, err = s.Store.CreateSwosh(ctx, sqlc.CreateSwoshParams{
-			ID:              s.newID(l),
+			ID:              s.newID(l, n.ExpiresOn == nil),
 			Payee:           n.Payee,
 			Amount:          n.Amount,
 			Description:     n.Description,

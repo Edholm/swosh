@@ -442,7 +442,7 @@ func TestCreate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ts := newTestServer(t)
-			ts.newID = func(lang) string { return "edaeda" }
+			ts.newID = func(lang, bool) string { return "edaeda" }
 			rec := ts.do(t, http.MethodPost, "/api/create", tt.body)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status = %d (%s), want 200", rec.Code, rec.Body)
@@ -481,7 +481,7 @@ func TestCreateAcceptsValidPhoneNumbers(t *testing.T) {
 func TestCreateRetriesTakenIDs(t *testing.T) {
 	ts := newTestServer(t, sqlc.Swosh{ID: "taken1"})
 	ids := []string{"taken1", "free11"}
-	ts.newID = func(lang) string {
+	ts.newID = func(lang, bool) string {
 		id := ids[0]
 		ids = ids[1:]
 		return id
@@ -505,7 +505,7 @@ func TestCreateUsesPageLanguage(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ts := newTestServer(t)
-			ts.newID = func(l lang) string { return "id-" + string(l) }
+			ts.newID = func(l lang, _ bool) string { return "id-" + string(l) }
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/create", strings.NewReader(`{"phone":"0700000000","amount":1}`))
 			if tt.cookie != "" {
 				req.AddCookie(&http.Cookie{Name: langCookie, Value: tt.cookie})
@@ -516,6 +516,38 @@ func TestCreateUsesPageLanguage(t *testing.T) {
 				t.Errorf("got %d %s, want %s", rec.Code, rec.Body, want)
 			}
 		})
+	}
+}
+
+// TestCreateIDLength checks that only links that never expire get a third word.
+func TestCreateIDLength(t *testing.T) {
+	for _, tt := range []struct {
+		name, expiry string // expiry is JSON to add to the request
+		words        int
+	}{
+		{"default expiry", "", 2},
+		{"an hour", `,"expireAfterSeconds":3600`, 2},
+		{"a year", `,"expireAfterSeconds":31536000`, 2},
+		{"null never expires", `,"expireAfterSeconds":null`, 3},
+		{"0 never expires", `,"expireAfterSeconds":0`, 3},
+	} {
+		for _, l := range []lang{english, swedish} {
+			t.Run(tt.name+" "+string(l), func(t *testing.T) {
+				ts := newTestServer(t)
+				req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/create",
+					strings.NewReader(`{"phone":"0700000000","amount":1,"message":"msg"`+tt.expiry+`}`))
+				req.AddCookie(&http.Cookie{Name: langCookie, Value: string(l)})
+				rec := httptest.NewRecorder()
+				ts.handler.ServeHTTP(rec, req)
+				var got createResponse
+				if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK {
+					t.Fatalf("create: %d %s", rec.Code, rec.Body)
+				}
+				if n := len(strings.Split(got.ID, "-")); n != tt.words {
+					t.Errorf("id %q has %d words, want %d", got.ID, n, tt.words)
+				}
+			})
+		}
 	}
 }
 
@@ -531,7 +563,7 @@ func TestCreateDatabaseError(t *testing.T) {
 func TestCreateIsLogged(t *testing.T) {
 	ts := newTestServer(t)
 	logged := ts.captureLogs(t)
-	ts.newID = func(lang) string { return "brave-otter" }
+	ts.newID = func(lang, bool) string { return "brave-otter" }
 	ts.do(t, http.MethodPost, "/api/create", `{"phone":"0700000000","amount":100,"message":"Fika","expireAfterSeconds":3600}`)
 	wantLogged(t, logged("created link"), map[string]string{
 		// Anyone can create links, so their phone numbers and messages stay out of the log.
